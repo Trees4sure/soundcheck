@@ -4,7 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#111418">
-<title>Dezibel-Messer</title>
+<meta name="description" content="Misst die Lautstärke über das Mikrofon und ordnet sie bildlich ein.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Soundcheck">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Soundcheck</title>
 <style>
 :root{--bg:#111418;--card:#1b2027;--ink:#f2f4f7;--mute:#8a94a3;--ok:#3ecf8e;--warn:#f5b83d;--bad:#ff5a4f}
 *{box-sizing:border-box}
@@ -27,6 +36,9 @@ button{flex:1;min-height:52px;border:0;border-radius:14px;font:600 17px system-u
 #start{background:var(--ok);color:#06210f}
 #start.on{background:var(--bad);color:#2a0503}
 #reset{background:var(--card);color:var(--ink);flex:0 0 110px}
+.install{display:flex;margin-top:14px}
+#installBtn{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ok)}
+[hidden]{display:none!important}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 details{margin-top:22px;background:var(--card);border-radius:12px;padding:12px 14px}
 summary{cursor:pointer;font-weight:600}
@@ -54,7 +66,7 @@ h2{font-size:17px;margin:26px 0 10px}
 </head>
 <body>
 <main>
-  <h1>Dezibel-Messer</h1>
+  <h1>Soundcheck</h1>
 
   <div class="gauge">
     <svg viewBox="0 0 200 126" aria-hidden="true">
@@ -91,6 +103,11 @@ h2{font-size:17px;margin:26px 0 10px}
   <p class="note" id="mic">Mikrofon: aus</p>
   <p class="note">Das Mikrofon wird erst nach Tippen auf Start und deiner Freigabe genutzt. Beim Schließen, Wechseln der App oder Sperren des Bildschirms geht es sofort aus. Es wird nichts aufgenommen oder gespeichert.</p>
   <div class="err" id="err"></div>
+
+  <div class="install" id="install" hidden>
+    <button id="installBtn">App installieren</button>
+  </div>
+  <p class="note" id="iosHint" hidden>Als App installieren: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.</p>
 
   <details>
     <summary>Kalibrierung: <span id="offVal">94</span> dB</summary>
@@ -286,6 +303,24 @@ $('off').addEventListener('input', e => {
   offset = +e.target.value; $('offVal').textContent = offset;
   try { localStorage.setItem('dbOffset', offset); } catch (err) {}
 });
+
+// PWA: Service Worker (nur App-Dateien für Offline-Start) und Installations-Button
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installEvt = e; $('install').hidden = false;
+});
+$('installBtn').addEventListener('click', async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  await installEvt.userChoice;
+  installEvt = null; $('install').hidden = true;
+});
+window.addEventListener('appinstalled', () => { $('install').hidden = true; });
+if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) $('iosHint').hidden = false;
 }
 </script>
 </body>
