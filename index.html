@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111418">
+<title>Dezibel-Messer</title>
+<style>
+:root{--bg:#111418;--card:#1b2027;--ink:#f2f4f7;--mute:#8a94a3;--ok:#3ecf8e;--warn:#f5b83d;--bad:#ff5a4f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:460px;padding:24px 18px 40px}
+h1{font-size:20px;margin:0 0 18px;font-weight:600}
+.gauge{position:relative;width:100%;aspect-ratio:200/126}
+.gauge svg{width:100%;height:100%}
+.val{position:absolute;left:0;right:0;bottom:4%;text-align:center}
+.val b{font-size:clamp(56px,18vw,84px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.val span{font-size:20px;color:var(--mute);margin-left:4px}
+.label{text-align:center;color:var(--mute);min-height:24px;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}
+.stats div{background:var(--card);border-radius:12px;padding:10px;text-align:center}
+.stats small{display:block;color:var(--mute);font-size:13px}
+.stats strong{font-size:22px;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:80px;background:var(--card);border-radius:12px;display:block}
+.row{display:flex;gap:10px;margin-top:18px}
+button{flex:1;min-height:52px;border:0;border-radius:14px;font:600 17px system-ui,sans-serif;cursor:pointer}
+#start{background:var(--ok);color:#06210f}
+#start.on{background:var(--bad);color:#2a0503}
+#reset{background:var(--card);color:var(--ink);flex:0 0 110px}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+details{margin-top:22px;background:var(--card);border-radius:12px;padding:12px 14px}
+summary{cursor:pointer;font-weight:600}
+input[type=range]{width:100%;margin-top:8px}
+.ref{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
+.ref td{padding:5px 0;border-bottom:1px solid #2a313b}
+.ref td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.err{color:var(--bad);margin-top:12px;min-height:1em}
+.now{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:16px;padding:14px 16px;margin-top:16px;border-left:6px solid var(--mute);transition:border-color .3s}
+.now svg{width:56px;height:56px;flex:none;color:var(--mute);transition:color .3s}
+.now small{display:block;color:var(--mute);font-size:13px}
+.now strong{display:block;font-size:20px;line-height:1.25}
+.now em{display:block;font-style:normal;font-size:14px;color:var(--mute);margin-top:2px}
+h2{font-size:17px;margin:26px 0 10px}
+.scale{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.scale li{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:var(--card);opacity:.55;transition:opacity .25s,transform .25s,background .25s}
+.scale li svg{width:28px;height:28px;color:var(--z)}
+.scale li span{font-size:15px}
+.scale li b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--z)}
+.scale li.past{opacity:.85}
+.scale li.act{opacity:1;transform:scale(1.03);background:color-mix(in srgb,var(--z) 22%,var(--card));box-shadow:0 0 0 2px var(--z)}
+@media (prefers-reduced-motion:reduce){.scale li,.now,.now svg{transition:none}.scale li.act{transform:none}}
+.note{color:var(--mute);font-size:13px;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Dezibel-Messer</h1>
+
+  <div class="gauge">
+    <svg viewBox="0 0 200 126" aria-hidden="true">
+      <path d="M15 105 A85 85 0 0 1 185 105" fill="none" stroke="#2a313b" stroke-width="14" stroke-linecap="round"/>
+      <path id="arc" d="M15 105 A85 85 0 0 1 185 105" fill="none" stroke="var(--ok)" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="0 1000" stroke-opacity="0"/>
+      <text x="15" y="124" fill="#8a94a3" font-size="8" text-anchor="middle">30</text>
+      <text x="185" y="124" fill="#8a94a3" font-size="8" text-anchor="middle">120</text>
+    </svg>
+    <div class="val"><b id="db">--</b><span>dB</span></div>
+  </div>
+  <div class="label" id="label">Tippe auf Start</div>
+
+  <div class="now" id="now">
+    <svg viewBox="0 0 24 24" id="nowIcon" aria-hidden="true"></svg>
+    <div>
+      <small>Klingt so laut wie</small>
+      <strong id="nowName">–</strong>
+      <em id="nowHint">Noch keine Messung</em>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div><small>Min</small><strong id="min">--</strong></div>
+    <div><small>Ø</small><strong id="avg">--</strong></div>
+    <div><small>Max</small><strong id="max">--</strong></div>
+  </div>
+
+  <canvas id="hist"></canvas>
+
+  <div class="row">
+    <button id="start">Start</button>
+    <button id="reset">Reset</button>
+  </div>
+  <p class="note" id="mic">Mikrofon: aus</p>
+  <p class="note">Das Mikrofon wird erst nach Tippen auf Start und deiner Freigabe genutzt. Beim Schließen, Wechseln der App oder Sperren des Bildschirms geht es sofort aus. Es wird nichts aufgenommen oder gespeichert.</p>
+  <div class="err" id="err"></div>
+
+  <details>
+    <summary>Kalibrierung: <span id="offVal">94</span> dB</summary>
+    <input type="range" id="off" min="70" max="120" step="1" value="94" aria-label="Kalibrier-Offset">
+    <p class="note">Handy-Mikrofone sind nicht geeicht. Vergleich am besten einmal mit einem echten Schallpegelmesser oder einer Mess-App und schiebe den Regler, bis die Werte passen.</p>
+  </details>
+
+  <h2>Lärmskala</h2>
+  <ul class="scale" id="scale"></ul>
+  <p class="note">+10 dB werden etwa als doppelt so laut empfunden. Ab 85 dB halbiert sich die unbedenkliche Hördauer mit jeden weiteren 3 dB.</p>
+
+  <p class="note">Werte sind Richtwerte (ungewichtet, nicht geeicht).</p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const MIN_DB = 30, MAX_DB = 120, HIST_LEN = 150;
+let ctx, analyser, stream, buf, raf, running = false;
+let smooth = null, min = Infinity, max = -Infinity, sum = 0, n = 0, hist = [];
+let offset = 94;
+try { offset = +localStorage.getItem('dbOffset') || 94; } catch (e) {}
+$('off').value = offset; $('offVal').textContent = offset;
+
+function describe(d){
+  if (d < 35) return 'Sehr leise';
+  if (d < 50) return 'Leise';
+  if (d < 65) return 'Normales Gespräch';
+  if (d < 80) return 'Laut';
+  if (d < 95) return 'Sehr laut – Gehörschutz bei Dauer';
+  return 'Gefährlich laut';
+}
+function color(d){ return d < 70 ? 'var(--ok)' : d < 85 ? 'var(--warn)' : 'var(--bad)'; }
+
+// Symbole (einfache Strichzeichnungen)
+const IC = {
+  leaf:  '<path d="M5 19C5 11 11 5 20 5c0 9-6 14-14 14"/><path d="M5 19l9-9"/>',
+  whisper:'<path d="M4 5h16v10H10l-5 4v-4H4z"/><circle cx="9" cy="10" r=".6"/><circle cx="12" cy="10" r=".6"/><circle cx="15" cy="10" r=".6"/>',
+  book:  '<path d="M3 5h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H3z"/><path d="M21 5h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z"/>',
+  rain:  '<path d="M7 14a4 4 0 1 1 1-7.9A5 5 0 0 1 17.6 8 3 3 0 0 1 18 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',
+  talk:  '<path d="M3 4h11v7H7l-4 3z"/><path d="M10 14h7l4 3v-10h-4"/>',
+  vacuum:'<path d="M15 3l-4 13"/><rect x="4" y="15" width="12" height="5" rx="2.5"/><circle cx="19" cy="18" r="2"/>',
+  car:   '<path d="M3 16v-4l2.5-5h13l2.5 5v4z"/><path d="M3 12h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+  truck: '<rect x="2" y="6" width="12" height="10"/><path d="M14 9h4l3 4v3h-7z"/><circle cx="6" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  saw:   '<rect x="2" y="9" width="8" height="7" rx="1.5"/><path d="M10 10h11a1.5 1.5 0 0 1 0 5H10"/><path d="M12 10v-1M15 10v-1M18 10v-1M12 15v1M15 15v1M18 15v1"/><path d="M4 9V7h4"/>',
+  music: '<rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="15" r="4"/><circle cx="12" cy="7" r="2"/>',
+  plane: '<path d="M2 16l20-8-3-2-6 2-6-4-2 1 4 4-4 2-2-1-1 1 3 3z"/><path d="M3 21h18"/>'
+};
+const LEVELS = [
+  {db:20,  name:'Blätterrauschen',         ic:'leaf'},
+  {db:30,  name:'Flüstern',                ic:'whisper'},
+  {db:40,  name:'Bibliothek, leise Wohnung',ic:'book'},
+  {db:50,  name:'Leichter Regen',          ic:'rain'},
+  {db:60,  name:'Normales Gespräch',       ic:'talk'},
+  {db:70,  name:'Staubsauger',             ic:'vacuum'},
+  {db:80,  name:'Starker Straßenverkehr',  ic:'car'},
+  {db:90,  name:'Lkw, Rasenmäher',         ic:'truck'},
+  {db:100, name:'Motorsäge',               ic:'saw'},
+  {db:110, name:'Rockkonzert, Disco',      ic:'music'},
+  {db:120, name:'Flugzeugstart – Schmerzgrenze', ic:'plane'}
+];
+const svgG = k => '<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + IC[k] + '</g>';
+
+$('scale').innerHTML = LEVELS.slice().reverse().map(l =>
+  '<li data-db="' + l.db + '" style="--z:' + color(l.db) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + svgG(l.ic) +
+  '</svg><span>' + l.name + '</span><b>' + l.db + ' dB</b></li>'
+).join('');
+
+function nearest(d){
+  let best = LEVELS[0];
+  for (const l of LEVELS) if (Math.abs(l.db - d) < Math.abs(best.db - d)) best = l;
+  return best;
+}
+function safeTime(d){
+  if (d < 80) return 'Unbedenklich';
+  if (d < 85) return 'Auf Dauer anstrengend';
+  const h = 8 / Math.pow(2, (d - 85) / 3);
+  if (h >= 1) return 'Gehörschutz ab ca. ' + Math.round(h) + ' Std. Dauer';
+  const m = h * 60;
+  if (m >= 1) return 'Gehörschutz ab ca. ' + Math.round(m) + ' Min. Dauer';
+  return 'Sofort Gehörschutz – schon Sekunden können schaden';
+}
+let lastLevel = null;
+function updateScale(d){
+  const l = nearest(d);
+  $('nowHint').textContent = safeTime(d);
+  $('now').style.borderLeftColor = color(d);
+  $('nowIcon').style.color = color(l.db);
+  if (l === lastLevel) return;
+  lastLevel = l;
+  $('nowIcon').innerHTML = svgG(l.ic);
+  $('nowName').textContent = l.name;
+  document.querySelectorAll('#scale li').forEach(li => {
+    const v = +li.dataset.db;
+    li.classList.toggle('act', v === l.db);
+    li.classList.toggle('past', v < l.db);
+  });
+}
+
+async function start(){
+  $('err').textContent = '';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+    });
+  } catch (e) {
+    $('err').textContent = 'Kein Mikrofon-Zugriff. Erlaube das Mikrofon und öffne die Seite über https.';
+    return;
+  }
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  await ctx.resume();
+  const src = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  buf = new Float32Array(analyser.fftSize);
+  src.connect(analyser);
+  running = true;
+  $('start').textContent = 'Stopp'; $('start').classList.add('on');
+  $('mic').textContent = 'Mikrofon: an';
+  loop();
+}
+
+function stop(){
+  running = false;
+  cancelAnimationFrame(raf);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (ctx && ctx.state !== 'closed') ctx.close();
+  stream = null; ctx = null;
+  $('start').textContent = 'Start'; $('start').classList.remove('on');
+  $('mic').textContent = 'Mikrofon: aus';
+}
+
+function loop(){
+  analyser.getFloatTimeDomainData(buf);
+  let s = 0;
+  for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+  const rms = Math.sqrt(s / buf.length);
+  const db = Math.max(0, 20 * Math.log10(rms || 1e-9) + offset);
+  smooth = smooth === null ? db : smooth * 0.8 + db * 0.2;
+  const d = Math.round(smooth);
+
+  min = Math.min(min, d); max = Math.max(max, d); sum += smooth; n++;
+  hist.push(smooth); if (hist.length > HIST_LEN) hist.shift();
+
+  $('db').textContent = d;
+  $('label').textContent = describe(d);
+  $('min').textContent = min; $('max').textContent = max;
+  $('avg').textContent = Math.round(sum / n);
+
+  const p = Math.min(100, Math.max(0, (smooth - MIN_DB) / (MAX_DB - MIN_DB) * 100));
+  const arc = $('arc');
+  arc.setAttribute('stroke-dasharray', p + ' 1000');
+  arc.setAttribute('stroke-opacity', p > 0.5 ? 1 : 0);
+  arc.style.stroke = color(d);
+  updateScale(d);
+
+  drawHist();
+  raf = requestAnimationFrame(loop);
+}
+
+function drawHist(){
+  const c = $('hist'), dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth, H = c.clientHeight;
+  if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const y = v => H - (Math.min(MAX_DB, Math.max(MIN_DB, v)) - MIN_DB) / (MAX_DB - MIN_DB) * (H - 8) - 4;
+  g.strokeStyle = '#2a313b'; g.setLineDash([4, 4]); g.beginPath();
+  g.moveTo(0, y(85)); g.lineTo(W, y(85)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#3ecf8e'; g.lineWidth = 2; g.beginPath();
+  hist.forEach((v, i) => {
+    const x = i / (HIST_LEN - 1) * W;
+    i ? g.lineTo(x, y(v)) : g.moveTo(x, y(v));
+  });
+  g.stroke();
+}
+
+// Mikrofon sofort aus, wenn die Seite geschlossen, verlassen oder in den Hintergrund geschickt wird
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && running) { stop(); $('label').textContent = 'Pausiert – Mikrofon aus'; }
+});
+window.addEventListener('pagehide', stop);
+window.addEventListener('beforeunload', stop);
+
+$('start').addEventListener('click', () => running ? stop() : start());
+$('reset').addEventListener('click', () => {
+  min = Infinity; max = -Infinity; sum = 0; n = 0; hist = [];
+  ['min','max','avg'].forEach(k => $(k).textContent = '--');
+  drawHist();
+});
+$('off').addEventListener('input', e => {
+  offset = +e.target.value; $('offVal').textContent = offset;
+  try { localStorage.setItem('dbOffset', offset); } catch (err) {}
+});
+}
+</script>
+</body>
+</html>
