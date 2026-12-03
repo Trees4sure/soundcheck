@@ -1,6 +1,6 @@
 // Service Worker: speichert nur die App-Dateien für den Offline-Start.
 // Es wird kein Ton und keine Messung gespeichert oder versendet.
-const CACHE = 'soundcheck-v1';
+const CACHE = 'soundcheck-v2';
 const FILES = [
   './',
   './index.html',
@@ -8,9 +8,21 @@ const FILES = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
+  './icons/icon-monochrome-512.png',
   './icons/apple-touch-icon.png',
-  './icons/favicon.svg',
-  './icons/favicon-32.png'
+  './icons/favicon-32.png',
+  './icons/favicon-48.png',
+  './icons/scale/20.png',
+  './icons/scale/30.png',
+  './icons/scale/40.png',
+  './icons/scale/50.png',
+  './icons/scale/60.png',
+  './icons/scale/70.png',
+  './icons/scale/80.png',
+  './icons/scale/90.png',
+  './icons/scale/100.png',
+  './icons/scale/110.png',
+  './icons/scale/120.png'
 ];
 
 self.addEventListener('install', e => {

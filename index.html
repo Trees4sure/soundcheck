@@ -6,13 +6,31 @@
 <meta name="theme-color" content="#111418">
 <meta name="description" content="Misst die Lautstärke über das Mikrofon und ordnet sie bildlich ein.">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Soundcheck">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-startup-image" href="splash/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Soundcheck – Dezibel-Messer">
+<meta property="og:description" content="Wie laut ist es gerade? Misst die Lautstärke und ordnet sie bildlich ein.">
+<meta property="og:url" content="https://trees4sure.github.io/soundcheck/">
+<meta property="og:image" content="https://trees4sure.github.io/soundcheck/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Soundcheck</title>
 <style>
 :root{--bg:#111418;--card:#1b2027;--ink:#f2f4f7;--mute:#8a94a3;--ok:#3ecf8e;--warn:#f5b83d;--bad:#ff5a4f}
@@ -48,19 +66,19 @@ input[type=range]{width:100%;margin-top:8px}
 .ref td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .err{color:var(--bad);margin-top:12px;min-height:1em}
 .now{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:16px;padding:14px 16px;margin-top:16px;border-left:6px solid var(--mute);transition:border-color .3s}
-.now svg{width:56px;height:56px;flex:none;color:var(--mute);transition:color .3s}
+.now img{width:56px;height:56px;flex:none}
 .now small{display:block;color:var(--mute);font-size:13px}
 .now strong{display:block;font-size:20px;line-height:1.25}
 .now em{display:block;font-style:normal;font-size:14px;color:var(--mute);margin-top:2px}
 h2{font-size:17px;margin:26px 0 10px}
 .scale{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .scale li{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:var(--card);opacity:.55;transition:opacity .25s,transform .25s,background .25s}
-.scale li svg{width:28px;height:28px;color:var(--z)}
+.scale li img{width:28px;height:28px;display:block}
 .scale li span{font-size:15px}
 .scale li b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--z)}
 .scale li.past{opacity:.85}
 .scale li.act{opacity:1;transform:scale(1.03);background:color-mix(in srgb,var(--z) 22%,var(--card));box-shadow:0 0 0 2px var(--z)}
-@media (prefers-reduced-motion:reduce){.scale li,.now,.now svg{transition:none}.scale li.act{transform:none}}
+@media (prefers-reduced-motion:reduce){.scale li,.now{transition:none}.scale li.act{transform:none}}
 .note{color:var(--mute);font-size:13px;margin-top:14px}
 </style>
 </head>
@@ -80,7 +98,7 @@ h2{font-size:17px;margin:26px 0 10px}
   <div class="label" id="label">Tippe auf Start</div>
 
   <div class="now" id="now">
-    <svg viewBox="0 0 24 24" id="nowIcon" aria-hidden="true"></svg>
+    <img id="nowIcon" alt="" width="56" height="56" hidden>
     <div>
       <small>Klingt so laut wie</small>
       <strong id="nowName">–</strong>
@@ -142,38 +160,23 @@ function describe(d){
 }
 function color(d){ return d < 70 ? 'var(--ok)' : d < 85 ? 'var(--warn)' : 'var(--bad)'; }
 
-// Symbole (einfache Strichzeichnungen)
-const IC = {
-  leaf:  '<path d="M5 19C5 11 11 5 20 5c0 9-6 14-14 14"/><path d="M5 19l9-9"/>',
-  whisper:'<path d="M4 5h16v10H10l-5 4v-4H4z"/><circle cx="9" cy="10" r=".6"/><circle cx="12" cy="10" r=".6"/><circle cx="15" cy="10" r=".6"/>',
-  book:  '<path d="M3 5h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H3z"/><path d="M21 5h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z"/>',
-  rain:  '<path d="M7 14a4 4 0 1 1 1-7.9A5 5 0 0 1 17.6 8 3 3 0 0 1 18 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',
-  talk:  '<path d="M3 4h11v7H7l-4 3z"/><path d="M10 14h7l4 3v-10h-4"/>',
-  vacuum:'<path d="M15 3l-4 13"/><rect x="4" y="15" width="12" height="5" rx="2.5"/><circle cx="19" cy="18" r="2"/>',
-  car:   '<path d="M3 16v-4l2.5-5h13l2.5 5v4z"/><path d="M3 12h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
-  truck: '<rect x="2" y="6" width="12" height="10"/><path d="M14 9h4l3 4v3h-7z"/><circle cx="6" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
-  saw:   '<rect x="2" y="9" width="8" height="7" rx="1.5"/><path d="M10 10h11a1.5 1.5 0 0 1 0 5H10"/><path d="M12 10v-1M15 10v-1M18 10v-1M12 15v1M15 15v1M18 15v1"/><path d="M4 9V7h4"/>',
-  music: '<rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="15" r="4"/><circle cx="12" cy="7" r="2"/>',
-  plane: '<path d="M2 16l20-8-3-2-6 2-6-4-2 1 4 4-4 2-2-1-1 1 3 3z"/><path d="M3 21h18"/>'
-};
 const LEVELS = [
-  {db:20,  name:'Blätterrauschen',         ic:'leaf'},
-  {db:30,  name:'Flüstern',                ic:'whisper'},
-  {db:40,  name:'Bibliothek, leise Wohnung',ic:'book'},
-  {db:50,  name:'Leichter Regen',          ic:'rain'},
-  {db:60,  name:'Normales Gespräch',       ic:'talk'},
-  {db:70,  name:'Staubsauger',             ic:'vacuum'},
-  {db:80,  name:'Starker Straßenverkehr',  ic:'car'},
-  {db:90,  name:'Lkw, Rasenmäher',         ic:'truck'},
-  {db:100, name:'Motorsäge',               ic:'saw'},
-  {db:110, name:'Rockkonzert, Disco',      ic:'music'},
-  {db:120, name:'Flugzeugstart – Schmerzgrenze', ic:'plane'}
+  {db:20,  name:'Blätterrauschen'},
+  {db:30,  name:'Flüstern'},
+  {db:40,  name:'Bibliothek, leise Wohnung'},
+  {db:50,  name:'Leichter Regen'},
+  {db:60,  name:'Normales Gespräch'},
+  {db:70,  name:'Staubsauger'},
+  {db:80,  name:'Starker Straßenverkehr'},
+  {db:90,  name:'Lkw, Rasenmäher'},
+  {db:100, name:'Motorsäge'},
+  {db:110, name:'Rockkonzert, Disco'},
+  {db:120, name:'Flugzeugstart – Schmerzgrenze'}
 ];
-const svgG = k => '<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + IC[k] + '</g>';
+const img = db => 'icons/scale/' + db + '.png';
 
 $('scale').innerHTML = LEVELS.slice().reverse().map(l =>
-  '<li data-db="' + l.db + '" style="--z:' + color(l.db) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + svgG(l.ic) +
-  '</svg><span>' + l.name + '</span><b>' + l.db + ' dB</b></li>'
+  '<li data-db="' + l.db + '" style="--z:' + color(l.db) + '"><img src="' + img(l.db) + '" alt="" width="28" height="28"><span>' + l.name + '</span><b>' + l.db + ' dB</b></li>'
 ).join('');
 
 function nearest(d){
@@ -195,10 +198,9 @@ function updateScale(d){
   const l = nearest(d);
   $('nowHint').textContent = safeTime(d);
   $('now').style.borderLeftColor = color(d);
-  $('nowIcon').style.color = color(l.db);
   if (l === lastLevel) return;
   lastLevel = l;
-  $('nowIcon').innerHTML = svgG(l.ic);
+  $('nowIcon').src = img(l.db); $('nowIcon').hidden = false;
   $('nowName').textContent = l.name;
   document.querySelectorAll('#scale li').forEach(li => {
     const v = +li.dataset.db;
