@@ -1,6 +1,6 @@
 // Service Worker: speichert nur die App-Dateien für den Offline-Start.
 // Es wird kein Ton und keine Messung gespeichert oder versendet.
-const CACHE = 'soundcheck-v2';
+const CACHE = 'soundcheck-v3';
 const FILES = [
   './',
   './index.html',
@@ -43,6 +43,8 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request)
       .then(res => {
+        // Nur fehlerfreie Antworten speichern, damit z. B. ein 404 die gespeicherte App nicht überschreibt
+        if (!res.ok) return caches.match(e.request, { ignoreSearch: true }).then(r => r || res);
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
         return res;

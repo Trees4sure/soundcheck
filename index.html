@@ -80,6 +80,24 @@ h2{font-size:17px;margin:26px 0 10px}
 .scale li.act{opacity:1;transform:scale(1.03);background:color-mix(in srgb,var(--z) 22%,var(--card));box-shadow:0 0 0 2px var(--z)}
 @media (prefers-reduced-motion:reduce){.scale li,.now{transition:none}.scale li.act{transform:none}}
 .note{color:var(--mute);font-size:13px;margin-top:14px}
+.tl{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
+.bar{flex:0 0 46px;min-height:0;height:158px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;background:none;padding:0;border-radius:10px;color:var(--mute);font:500 11px/1.25 system-ui,sans-serif}
+.bar .col{position:relative;width:26px;height:110px;background:var(--card);border-radius:7px}
+.bar .fill{position:absolute;left:0;right:0;bottom:0;border-radius:7px;background:var(--z)}
+.bar .mx{position:absolute;left:-4px;right:-4px;height:3px;border-radius:2px;background:var(--z);opacity:.7}
+.bar.sel .col{box-shadow:0 0 0 2px var(--ink)}
+.bar.sel{color:var(--ink)}
+.bar span{margin-top:6px;white-space:nowrap}
+.det{background:var(--card);border-radius:16px;padding:14px;margin-top:10px}
+.det strong.t{display:block;font-size:17px}
+.det small.t{color:var(--mute);font-size:13px}
+.det .stats{grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 4px}
+.det .stats div{background:#232a33;padding:8px 4px}
+.det .stats strong{font-size:18px}
+#detChart{height:170px;margin-top:10px;background:#161a20}
+.sec{background:var(--card);color:var(--ink)}
+.det .sec{background:#2a313b}
+.danger{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -119,7 +137,7 @@ h2{font-size:17px;margin:26px 0 10px}
     <button id="reset">Reset</button>
   </div>
   <p class="note" id="mic">Mikrofon: aus</p>
-  <p class="note">Das Mikrofon wird erst nach Tippen auf Start und deiner Freigabe genutzt. Beim Schließen, Wechseln der App oder Sperren des Bildschirms geht es sofort aus. Es wird nichts aufgenommen oder gespeichert.</p>
+  <p class="note">Das Mikrofon wird erst nach Tippen auf Start und deiner Freigabe genutzt. Beim Schließen, Wechseln der App oder Sperren des Bildschirms geht es sofort aus. Es wird nichts aufgenommen. Gespeichert wird nur ein Pegelwert pro Sekunde für den Verlauf, ausschließlich auf diesem Gerät.</p>
   <div class="err" id="err"></div>
 
   <div class="install" id="install" hidden>
@@ -132,6 +150,29 @@ h2{font-size:17px;margin:26px 0 10px}
     <input type="range" id="off" min="70" max="120" step="1" value="94" aria-label="Kalibrier-Offset">
     <p class="note">Handy-Mikrofone sind nicht geeicht. Vergleich am besten einmal mit einem echten Schallpegelmesser oder einer Mess-App und schiebe den Regler, bis die Werte passen.</p>
   </details>
+
+  <h2>Verlauf</h2>
+  <p class="note" id="tlEmpty">Noch keine Messungen gespeichert. Jede Messung ab 3 Sekunden landet hier automatisch.</p>
+  <div class="tl" id="tl" aria-label="Gespeicherte Messungen"></div>
+  <div class="det" id="det" hidden>
+    <strong class="t" id="detTitle"></strong>
+    <small class="t" id="detSub"></small>
+    <div class="stats">
+      <div><small>Ø</small><strong id="dAvg"></strong></div>
+      <div><small>Max</small><strong id="dMax"></strong></div>
+      <div><small>Min</small><strong id="dMin"></strong></div>
+      <div><small>≥ 85 dB</small><strong id="d85"></strong></div>
+    </div>
+    <canvas id="detChart"></canvas>
+    <div class="row">
+      <button class="sec" id="csvOne">Als CSV</button>
+      <button class="sec danger" id="delOne">Löschen</button>
+    </div>
+  </div>
+  <div class="row" id="allBtns" hidden>
+    <button class="sec" id="csvAll">Alle als CSV</button>
+    <button class="sec danger" id="delAll">Alle löschen</button>
+  </div>
 
   <h2>Lärmskala</h2>
   <ul class="scale" id="scale"></ul>
@@ -147,6 +188,7 @@ const MIN_DB = 30, MAX_DB = 120, HIST_LEN = 150;
 let ctx, analyser, stream, buf, raf, running = false;
 let smooth = null, min = Infinity, max = -Infinity, sum = 0, n = 0, hist = [];
 let offset = 94;
+let sess = null, secAcc = 0, secN = 0, secT = 0, selId = null;
 try { offset = +localStorage.getItem('dbOffset') || 94; } catch (e) {}
 $('off').value = offset; $('offVal').textContent = offset;
 
@@ -227,6 +269,8 @@ async function start(){
   buf = new Float32Array(analyser.fftSize);
   src.connect(analyser);
   running = true;
+  sess = { id: Date.now(), start: Date.now(), end: Date.now(), vals: [] };
+  secAcc = 0; secN = 0; secT = performance.now();
   $('start').textContent = 'Stopp'; $('start').classList.add('on');
   $('mic').textContent = 'Mikrofon: an';
   loop();
@@ -238,6 +282,11 @@ function stop(){
   if (stream) stream.getTracks().forEach(t => t.stop());
   if (ctx && ctx.state !== 'closed') ctx.close();
   stream = null; ctx = null;
+  if (sess) {
+    if (sess.vals.length >= 3) { sess.end = Date.now(); saveSess(sess); selId = sess.id; }
+    sess = null;
+    renderHistory();
+  }
   $('start').textContent = 'Start'; $('start').classList.remove('on');
   $('mic').textContent = 'Mikrofon: aus';
 }
@@ -250,6 +299,15 @@ function loop(){
   const db = Math.max(0, 20 * Math.log10(rms || 1e-9) + offset);
   smooth = smooth === null ? db : smooth * 0.8 + db * 0.2;
   const d = Math.round(smooth);
+
+  // Verlauf: energetischer Mittelwert je Sekunde
+  secAcc += Math.pow(10, db / 10); secN++;
+  const now = performance.now();
+  if (now - secT >= 1000 && sess) {
+    sess.vals.push(Math.round(10 * Math.log10(secAcc / secN)));
+    secAcc = 0; secN = 0; secT = now;
+    if (sess.vals.length % 15 === 0) { sess.end = Date.now(); saveSess(sess); }
+  }
 
   min = Math.min(min, d); max = Math.max(max, d); sum += smooth; n++;
   hist.push(smooth); if (hist.length > HIST_LEN) hist.shift();
@@ -287,6 +345,154 @@ function drawHist(){
   });
   g.stroke();
 }
+
+// ---------- Verlauf: lokal im Browser gespeichert ----------
+const KEY = 'soundcheck.sessions';
+function loadAll(){
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+}
+function storeAll(list){
+  // Bei vollem Speicher die ältesten Messungen entfernen
+  while (true) {
+    try { localStorage.setItem(KEY, JSON.stringify(list)); return true; }
+    catch (e) {
+      if (list.length <= 1) { $('err').textContent = 'Speicher voll – Verlauf konnte nicht gesichert werden.'; return false; }
+      list.shift();
+    }
+  }
+}
+let persistAsked = false;
+function saveSess(s){
+  const list = loadAll();
+  const i = list.findIndex(x => x.id === s.id);
+  const rec = { id: s.id, start: s.start, end: s.end, vals: s.vals.slice() };
+  if (i >= 0) list[i] = rec; else list.push(rec);
+  list.sort((a, b) => a.start - b.start);
+  storeAll(list);
+  if (!persistAsked && navigator.storage && navigator.storage.persist) {
+    persistAsked = true; navigator.storage.persist().catch(() => {});
+  }
+}
+function statsOf(s){
+  const v = s.vals, n = v.length;
+  let sum = 0, mx = -Infinity, mn = Infinity, over = 0;
+  for (const x of v) { sum += x; if (x > mx) mx = x; if (x < mn) mn = x; if (x >= 85) over++; }
+  return { avg: Math.round(sum / n), max: mx, min: mn, over, dur: n };
+}
+const fDate = t => new Date(t).toLocaleDateString('de-DE', { day:'numeric', month:'numeric' });
+const fTime = t => new Date(t).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
+const fTimeS = t => new Date(t).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+function fDur(sec){
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? h + ' Std. ' + m + ' Min.' : m ? m + ' Min. ' + s + ' Sek.' : s + ' Sek.';
+}
+function fShort(sec){
+  if (!sec) return '–';
+  if (sec < 60) return sec + ' s';
+  const pad = x => String(x).padStart(2, '0');
+  if (sec < 3600) return Math.floor(sec / 60) + ':' + pad(sec % 60);
+  return Math.floor(sec / 3600) + ':' + pad(Math.floor(sec % 3600 / 60)) + ' h';
+}
+const pct = v => Math.min(100, Math.max(0, (v - MIN_DB) / (MAX_DB - MIN_DB) * 100));
+
+function renderHistory(){
+  const list = loadAll();
+  $('tlEmpty').hidden = list.length > 0;
+  $('allBtns').hidden = list.length === 0;
+  $('det').hidden = list.length === 0;
+  if (!list.length) { $('tl').innerHTML = ''; return; }
+  if (!list.some(s => s.id === selId)) selId = list[list.length - 1].id;
+  $('tl').innerHTML = list.map(s => {
+    const st = statsOf(s);
+    return '<button class="bar' + (s.id === selId ? ' sel' : '') + '" data-id="' + s.id + '" style="--z:' + color(st.avg) +
+      '" aria-label="Messung vom ' + fDate(s.start) + ' ' + fTime(s.start) + ', Durchschnitt ' + st.avg + ' dB">' +
+      '<div class="col"><div class="fill" style="height:' + pct(st.avg) + '%"></div>' +
+      '<div class="mx" style="bottom:calc(' + pct(st.max) + '% - 2px)"></div></div>' +
+      '<span>' + fDate(s.start) + '<br>' + fTime(s.start) + '</span></button>';
+  }).join('');
+  const sel = $('tl').querySelector('.sel');
+  if (sel) sel.scrollIntoView({ block:'nearest', inline:'nearest' });
+  showDetail(list.find(s => s.id === selId));
+}
+
+function showDetail(s){
+  const st = statsOf(s);
+  $('detTitle').textContent = new Date(s.start).toLocaleDateString('de-DE', { weekday:'long', day:'numeric', month:'long' }) + ', ' + fTime(s.start) + ' Uhr';
+  $('detSub').textContent = 'Dauer ' + fDur(st.dur) + ' · klang im Schnitt wie: ' + nearest(st.avg).name;
+  $('dAvg').textContent = st.avg; $('dMax').textContent = st.max; $('dMin').textContent = st.min;
+  $('d85').textContent = fShort(st.over);
+  drawDetail(s);
+}
+
+function drawDetail(s){
+  const c = $('detChart'), dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth, H = c.clientHeight;
+  if (!W) return;
+  c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const L = 30, R = 8, T = 10, B = 22;
+  const y = v => T + (1 - pct(v) / 100) * (H - T - B);
+  const n = s.vals.length;
+  const x = i => L + (n > 1 ? i / (n - 1) : 0) * (W - L - R);
+  g.font = '11px system-ui, sans-serif'; g.fillStyle = '#8a94a3'; g.textBaseline = 'middle';
+  for (const v of [40, 60, 80, 100, 120]) {
+    g.strokeStyle = '#232a33'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke();
+    g.fillText(v, 4, y(v));
+  }
+  g.strokeStyle = 'rgba(255,90,79,.7)'; g.setLineDash([4, 4]); g.beginPath();
+  g.moveTo(L, y(85)); g.lineTo(W - R, y(85)); g.stroke(); g.setLineDash([]);
+  const grad = g.createLinearGradient(0, y(120), 0, y(30));
+  const at = v => (y(v) - y(120)) / (y(30) - y(120));
+  grad.addColorStop(0, '#ff5a4f'); grad.addColorStop(at(85), '#ff5a4f');
+  grad.addColorStop(at(85), '#f5b83d'); grad.addColorStop(at(70), '#f5b83d');
+  grad.addColorStop(at(70), '#3ecf8e'); grad.addColorStop(1, '#3ecf8e');
+  g.strokeStyle = grad; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
+  s.vals.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v)));
+  g.stroke();
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.fillText(fTime(s.start), L, H - 6);
+  g.textAlign = 'right'; g.fillText(fTime(s.start + (n - 1) * 1000), W - R, H - 6);
+  g.textAlign = 'left';
+}
+
+function toCSV(list){
+  const rows = ['Messung;Datum;Uhrzeit;Sekunde;dB'];
+  list.forEach((s, k) => s.vals.forEach((v, i) => {
+    const t = s.start + i * 1000;
+    rows.push((k + 1) + ';' + new Date(t).toLocaleDateString('de-DE') + ';' + fTimeS(t) + ';' + i + ';' + v);
+  }));
+  return '﻿' + rows.join('\r\n');
+}
+function download(name, text){
+  const url = URL.createObjectURL(new Blob([text], { type:'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const stamp = t => new Date(t).toLocaleDateString('sv-SE') + '_' + fTime(t).replace(':', '-');
+
+$('tl').addEventListener('click', e => {
+  const b = e.target.closest('.bar'); if (!b) return;
+  selId = +b.dataset.id; renderHistory();
+});
+$('csvOne').addEventListener('click', () => {
+  const s = loadAll().find(x => x.id === selId); if (s) download('soundcheck_' + stamp(s.start) + '.csv', toCSV([s]));
+});
+$('csvAll').addEventListener('click', () => download('soundcheck_alle.csv', toCSV(loadAll())));
+$('delOne').addEventListener('click', () => {
+  if (!confirm('Diese Messung löschen?')) return;
+  storeAll(loadAll().filter(x => x.id !== selId)); selId = null; renderHistory();
+});
+$('delAll').addEventListener('click', () => {
+  if (!confirm('Den gesamten Verlauf löschen?')) return;
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  selId = null; renderHistory();
+});
+const detRO = new ResizeObserver(() => { const s = loadAll().find(x => x.id === selId); if (s && !$('det').hidden) drawDetail(s); });
+detRO.observe($('detChart'));
+renderHistory();
 
 // Mikrofon sofort aus, wenn die Seite geschlossen, verlassen oder in den Hintergrund geschickt wird
 document.addEventListener('visibilitychange', () => {
